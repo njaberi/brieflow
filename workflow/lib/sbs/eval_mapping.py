@@ -286,16 +286,26 @@ def plot_cell_mapping_heatmap(
         )
 
     # Merge cell mapping information with sbs info
+    # Also include barcodes to check for duplicates
     df = df_sbs_info[["well", "tile", "cell"]].merge(
-        df_cells[["well", "tile", "cell", "mapped_0", "mapped_1"]],
-        how="left",
-        on=["well", "tile", "cell"],
-    )
+            df_cells[["well", "tile", "cell", "mapped_0", "mapped_1", "cell_barcode_0", "cell_barcode_1"]],
+            how="left",
+            on=["well", "tile", "cell"],
+        )
 
     # Determine mapping criteria and calculate mapping rates
     if mapping_to == "one":
         metric = f"fraction of cells mapping to 1 {mapping_strategy}"
-        df = df.assign(mapped=lambda x: x[["mapped_0", "mapped_1"]].sum(axis=1) == 1)
+        # Cell maps to 1 barcode/gene if:
+        # - Only mapped_0 exists (mapped_0=1, mapped_1=0), OR
+        # - Only mapped_1 exists (mapped_0=0, mapped_1=1), OR
+        # - Both exist but are the same barcode (duplicate detection from peak sorting)
+        df = df.assign(
+            mapped=lambda x: (
+                (x[["mapped_0", "mapped_1"]].sum(axis=1) == 1) |
+                ((x["mapped_0"] == 1) & (x["mapped_1"] == 1) & (x["cell_barcode_0"] == x["cell_barcode_1"]))
+            )
+        )
     elif mapping_to == "any":
         metric = f"fraction of cells mapping to >=1 {mapping_strategy}"
         df = df.assign(mapped=lambda x: x[["mapped_0", "mapped_1"]].sum(axis=1) > 0)
