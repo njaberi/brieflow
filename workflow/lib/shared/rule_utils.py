@@ -145,6 +145,8 @@ def get_segmentation_params(module, config):
         "return_counts": module_config.get("return_counts", True),
         "gpu": module_config.get("gpu", False),
         "segment_cells": module_config.get("segment_cells", True),
+        "dilate_channels": module_config.get("dilate_channels", False),
+        "dilate_iterations": module_config.get("dilate_iterations", 5),
     }
 
     # Method-specific parameters

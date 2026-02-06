@@ -137,6 +137,13 @@ else:
         f"Unknown segmentation method: {method}. Choose one of: cellpose, stardist, watershed"
     )
 
+#for SBS, dilate channels
+if params.get("dilate_channels") == True:
+    from lib.shared.segmentation_utils import dilate_labels
+    iterations = params["dilate_iterations"]
+    nuclei_data = dilate_labels(nuclei_data, iterations=iterations)
+    cells_data = dilate_labels(cells_data, iterations=iterations)
+
 # Save segmented nuclei data
 imwrite(snakemake.output[0], nuclei_data)
 # Save segmented cells data

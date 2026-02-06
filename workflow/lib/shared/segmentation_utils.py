@@ -5,6 +5,7 @@ This module provides common functions used across different segmentation methods
 - reconcile_nuclei_cells: Reconcile nuclei and cell labels based on overlap
 - center_pixels: Assign labels to center pixels of regions
 - relabel_array: Map values in an array based on a label dictionary
+- dilate_labels: dilate labeled objects (this is useful for SBS perturbview spots, which can be at the edge of nuclei)
 
 These utilities are extracted from individual segmentation modules to avoid code duplication
 and ensure consistent behavior across different segmentation methods.
@@ -13,6 +14,7 @@ and ensure consistent behavior across different segmentation methods.
 import numpy as np
 from collections import defaultdict
 from skimage.measure import regionprops
+from scipy.ndimage import distance_transform_edt
 
 
 def image_log_scale(data, bottom_percentile=10, floor_threshold=50, ignore_zero=True):
@@ -208,3 +210,31 @@ def reconcile_nuclei_cells(nuclei, cells, how="consensus"):
     # Convert arrays to integers
     nuclei, cells = nuclei.astype(int), cells.astype(int)
     return nuclei, cells
+
+def dilate_labels(mask, iterations=1):
+    """
+    Fast dilation of labels only into background.
+    Uses distance transform instead of iterating over labels.
+    
+    Parameters:
+    - mask: 2D or 3D array with integer labels
+    - iterations: number of pixels to dilate
+    """
+    # Compute distance from each pixel to nearest labeled region
+    distances, indices = distance_transform_edt(
+        mask == 0,  # background pixels
+        return_distances=True,
+        return_indices=True
+    )
+    
+    # Create output: copy labels where distance <= iterations
+    result = mask.copy()
+    dilate_mask = (distances <= iterations) & (distances > 0)
+    
+    # Use indices to find which label each background pixel is closest to
+    # indices has shape (ndim, *mask.shape), giving coordinates of nearest labeled pixel
+    if mask.ndim == 2:
+        result[dilate_mask] = mask[indices[0][dilate_mask], indices[1][dilate_mask]]
+    elif mask.ndim == 3:
+        result[dilate_mask] = mask[indices[0][dilate_mask], indices[1][dilate_mask], indices[2][dilate_mask]]
+    return result
