@@ -6,11 +6,10 @@ from lib.shared.rule_utils import get_spot_detection_params, get_segmentation_pa
 rule align_sbs:
     input:
         lambda wildcards: output_to_input(
-            PREPROCESS_OUTPUTS["convert_sbs"],
+            SBS_OUTPUTS_MAPPED["apply_ic_field_sbs"],
             wildcards=wildcards,
             expansion_values=["cycle"],
             metadata_combos=sbs_wildcard_combos,
-            ancient_output=True,
         ),
     output:
         SBS_OUTPUTS_MAPPED["align_sbs"],
@@ -76,33 +75,11 @@ rule max_filter:
 # Apply illumination correction field from segmentation cycle
 rule apply_ic_field_sbs:
     input:
-        SBS_OUTPUTS["align_sbs"],
-        # extra channel illumination correction field
-        lambda wildcards: output_to_input(
-            PREPROCESS_OUTPUTS["calculate_ic_sbs"],
-            wildcards=wildcards,
-            subset_values={
-                "cycle": str(config["sbs"]["dapi_cycle"])
-            },
-            ancient_output=True,
-        ),
-        # illumination correction field from cycle of interest
-        lambda wildcards: output_to_input(
-            PREPROCESS_OUTPUTS["calculate_ic_sbs"],
-            wildcards=wildcards,
-            subset_values={
-                "cycle": str(config["sbs"]["cyto_cycle"]),
-            },
-            ancient_output=True,
-        ),
+        ancient(PREPROCESS_OUTPUTS["convert_sbs"]),
+        ancient(PREPROCESS_OUTPUTS["calculate_ic_sbs"]),
         config["sbs"]["background_imgs_sbs"] + "/P-{plate}_W-{well}__ic_field.tiff",
     output:
         SBS_OUTPUTS_MAPPED["apply_ic_field_sbs"],
-    params:
-        dapi_cycle=config["sbs"]["dapi_cycle"],
-        cyto_cycle=config["sbs"]["cyto_cycle"],
-        cyto_cycle_index=config["sbs"]["cyto_cycle_index"],
-        extra_channel_indices=config["sbs"]["extra_channel_indices"],
     script:
         "../scripts/sbs/apply_ic_field_sbs.py"
 
@@ -110,7 +87,7 @@ rule apply_ic_field_sbs:
 # Segments cells and nuclei using pre-defined methods
 rule segment_sbs:
     input:
-        SBS_OUTPUTS["apply_ic_field_sbs"],
+        SBS_OUTPUTS["align_sbs"],
     output:
         SBS_OUTPUTS_MAPPED["segment_sbs"],
     params:

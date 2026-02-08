@@ -50,7 +50,7 @@ SBS_OUTPUTS = {
         SBS_FP
         / "images"
         / get_filename(
-            {"plate": "{plate}", "well": "{well}", "tile": "{tile}"},
+            {"plate": "{plate}", "well": "{well}", "tile": "{tile}", "cycle":"{cycle}"},
             "illumination_corrected",
             "tiff",
         ),

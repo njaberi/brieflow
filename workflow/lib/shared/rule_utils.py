@@ -147,6 +147,8 @@ def get_segmentation_params(module, config):
         "segment_cells": module_config.get("segment_cells", True),
         "dilate_channels": module_config.get("dilate_channels", False),
         "dilate_iterations": module_config.get("dilate_iterations", 5),
+        #new to extract seg cycle for SBS
+        "cyto_cycle_index": module_config.get("cyto_cycle_index", False), 
     }
 
     # Method-specific parameters

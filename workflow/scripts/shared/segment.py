@@ -8,6 +8,10 @@ aligned_data = imread(snakemake.input[0])
 # Get configuration from params
 params = snakemake.params.config
 
+# For SBS: extract segmentation cycle from multi-cycle (4D) aligned stack
+if params["cyto_cycle_index"] is not False:
+    aligned_data = aligned_data[params["cyto_cycle_index"]]
+
 # Choose segmentation method based on parameter
 method = params.get("segmentation_method", "cellpose")
 segment_cells = params.get("segment_cells", True)
