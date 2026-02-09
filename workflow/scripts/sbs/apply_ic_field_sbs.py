@@ -9,7 +9,7 @@ raw_image_data = imread(snakemake.input[0])
 ic_field = imread(snakemake.input[1])
 
 # Load background image
-background = imread(snakemake.input[3])
+background = imread(snakemake.input[2])
 
 # Apply illumination correction field
 corrected_image_data = apply_ic_field(raw_image_data, correction=ic_field, background=background)

@@ -2,6 +2,18 @@ from lib.shared.target_utils import output_to_input
 from lib.shared.rule_utils import get_spot_detection_params, get_segmentation_params
 
 
+# Apply illumination correction field from segmentation cycle
+rule apply_ic_field_sbs:
+    input:
+        ancient(PREPROCESS_OUTPUTS["convert_sbs"]),
+        ancient(PREPROCESS_OUTPUTS["calculate_ic_sbs"]),
+        config["sbs"]["background_imgs_sbs"] + "/P-{plate}_W-{well}__ic_field.tiff",
+    output:
+        SBS_OUTPUTS_MAPPED["apply_ic_field_sbs"],
+    script:
+        "../scripts/sbs/apply_ic_field_sbs.py"
+
+
 # Align images from each sequencing round
 rule align_sbs:
     input:
@@ -70,18 +82,6 @@ rule max_filter:
         remove_index=config["sbs"]["extra_channel_indices"],
     script:
         "../scripts/sbs/max_filter.py"
-
-
-# Apply illumination correction field from segmentation cycle
-rule apply_ic_field_sbs:
-    input:
-        ancient(PREPROCESS_OUTPUTS["convert_sbs"]),
-        ancient(PREPROCESS_OUTPUTS["calculate_ic_sbs"]),
-        config["sbs"]["background_imgs_sbs"] + "/P-{plate}_W-{well}__ic_field.tiff",
-    output:
-        SBS_OUTPUTS_MAPPED["apply_ic_field_sbs"],
-    script:
-        "../scripts/sbs/apply_ic_field_sbs.py"
 
 
 # Segments cells and nuclei using pre-defined methods
