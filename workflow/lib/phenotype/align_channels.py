@@ -16,7 +16,7 @@ def align_phenotype_channels(
     source,
     riders={},
     upsample_factor=2,
-    window=2,
+    window=1,
     remove_channel=False,
 ):
     """Rigid alignment of phenotype channels based on target and source channels.
@@ -31,7 +31,7 @@ def align_phenotype_channels(
         upsample_factor (int, optional): Subpixel alignment is done if greater than one.
             Defaults to 2.
         window (int, optional): A centered subset of data is used if greater than one.
-            Defaults to 2.
+            Defaults to 1.
         remove_channel (str or bool, optional): Specifies whether to remove channels after alignment.
             Options are {'target', 'source', False}. Defaults to False.
 

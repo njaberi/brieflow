@@ -21,7 +21,7 @@ def align_cycles(
     channel_order=None,
     method=None,
     upsample_factor=2,
-    window=2,
+    window=1,
     cutoff=1,
     q_norm=70,
     use_align_within_cycle=False, #NNJP 20250916 - Changed this to False (this is huge!!!!!!)
@@ -43,7 +43,7 @@ def align_cycles(
         upsample_factor (int, optional): Subpixel alignment is done if greater than one
             (can be slow). Defaults to 2.
         window (int or float, optional): A centered subset of data is used if greater than one.
-            Defaults to 2.
+            Defaults to 1.
         cutoff (int or float, optional): Cutoff for normalized data to help deal with noise in
             images. Defaults to 1.
         q_norm (int, optional): Quantile for normalization to help deal with noise in images.
