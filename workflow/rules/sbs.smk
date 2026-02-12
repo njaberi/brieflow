@@ -7,7 +7,7 @@ rule apply_ic_field_sbs:
     input:
         ancient(PREPROCESS_OUTPUTS["convert_sbs"]),
         ancient(PREPROCESS_OUTPUTS["calculate_ic_sbs"]),
-        config["sbs"]["background_imgs_sbs"] + "/P-{plate}_W-{well}__ic_field.tiff",
+        config["sbs"]["background_imgs_sbs"] + "/P-{plate}_W-{well}_C-{cycle}__ic_field.tiff",
     output:
         SBS_OUTPUTS_MAPPED["apply_ic_field_sbs"],
     script:
