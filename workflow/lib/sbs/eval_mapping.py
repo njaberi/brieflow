@@ -592,7 +592,7 @@ def plot_barcode_prefix_matching(
     return df_summary, fig
 
 
-def mapping_overview(sbs_info, cells, sort_by="count"):
+def mapping_overview(sbs_info, cells, sort_by="peak"):
     """Generate an overview of cell counts and mapping statistics per well.
 
     This function calculates the total number of cells per well and determines the counts and
@@ -607,7 +607,9 @@ def mapping_overview(sbs_info, cells, sort_by="count"):
     Args:
         sbs_info (pandas.DataFrame): DataFrame with information on cells, including the 'well' column.
         cells (pandas.DataFrame): DataFrame containing cell data with 'well', 'barcode_count', 'gene_symbol_0',
-                                  and 'gene_symbol_1' columns.
+                                  'gene_symbol_1', 'cell_barcode_0', and 'cell_barcode_1' columns.
+        sort_by (str, optional): Type of metric to analyze. 'count' uses barcode_count, 'peak' uses
+                                presence of valid barcode values. Defaults to 'count'.
 
     Returns:
         pandas.DataFrame: A summary DataFrame with mapping counts and percentages per well.
@@ -615,35 +617,66 @@ def mapping_overview(sbs_info, cells, sort_by="count"):
     # Count the total number of cells per well
     cell_counts = sbs_info.groupby("well").size().reset_index(name="total_cells__count")
 
-    # Count and calculate percent of cells with 1 barcode mapping per well
-    one_barcode_mapping = (
-        cells[cells["barcode_count"] == 1]
-        .groupby("well")
-        .size()
-        .reset_index(name="1_barcode_cells__count")
+    # For both count and peak modes, use the actual barcode columns to assess mapping
+    # Check if cell_barcode_0 and cell_barcode_1 are valid (not NaN and not empty)
+    cells_temp = cells.copy()
+    cells_temp["has_barcode_0"] = (~cells_temp["cell_barcode_0"].isna()) & (
+        cells_temp["cell_barcode_0"] != ""
     )
+    cells_temp["has_barcode_1"] = (~cells_temp["cell_barcode_1"].isna()) & (
+        cells_temp["cell_barcode_1"] != "") & (
+        cells_temp["cell_barcode_1"] != cells_temp["cell_barcode_0"] #NNJP added to not penalize two same reads in a cell for peak mode
+    )
+    cells_temp["barcode_mapping_count"] = cells_temp["has_barcode_0"].astype(
+        int
+    ) + cells_temp["has_barcode_1"].astype(int)
+
+    if sort_by == "count":
+        # Use the existing barcode_count column for count mode
+        one_barcode_mapping = (
+            cells[cells["barcode_count"] == 1]
+            .groupby("well")
+            .size()
+            .reset_index(name="1_barcode_cells__count")
+        )
+        multiple_barcode_mapping = (
+            cells[cells["barcode_count"] >= 1]
+            .groupby("well")
+            .size()
+            .reset_index(name="1_or_more_barcodes__count")
+        )
+    elif sort_by == "peak":
+        # Use the presence of valid barcodes for peak mode
+        one_barcode_mapping = (
+            cells_temp[cells_temp["barcode_mapping_count"] == 1]
+            .groupby("well")
+            .size()
+            .reset_index(name="1_barcode_cells__count")
+        )
+        multiple_barcode_mapping = (
+            cells_temp[cells_temp["barcode_mapping_count"] > 1]
+            .groupby("well")
+            .size()
+            .reset_index(name="2_barcodes__count")
+        )
+    else:
+        raise ValueError(f"sort_by must be 'count' or 'peak', got '{sort_by}'")
+
+    # Calculate percentages
     one_barcode_mapping["1_barcode_cells__percent"] = (
         one_barcode_mapping["1_barcode_cells__count"]
         / cell_counts["total_cells__count"]
         * 100
     )
-
-    # Count and calculate percent of cells with >=1 barcode mapping per well
-    multiple_barcode_mapping = (
-        cells[cells["barcode_count"] >= 1]
-        .groupby("well")
-        .size()
-        .reset_index(name="1_or_more_barcodes__count")
-    )
-    multiple_barcode_mapping["1_or_more_barcodes__percent"] = (
-        multiple_barcode_mapping["1_or_more_barcodes__count"]
+    multiple_barcode_mapping["2_barcodes__percent"] = (
+        multiple_barcode_mapping["2_barcodes__count"]
         / cell_counts["total_cells__count"]
         * 100
     )
 
     # Count and calculate percent of cells with 1 gene symbol mapping per well
     one_gene_mapping = (
-        cells[(~cells["gene_symbol_0"].isna()) & (cells["gene_symbol_1"].isna())]
+        cells[(~cells["gene_symbol_0"].isna()) & ((cells["gene_symbol_1"].isna()) | (cells["gene_symbol_1"] == cells["gene_symbol_0"]))]
         .groupby("well")
         .size()
         .reset_index(name="1_gene_cells__count")
@@ -654,15 +687,16 @@ def mapping_overview(sbs_info, cells, sort_by="count"):
         * 100
     )
 
-    # Count and calculate percent of cells with >=1 gene symbol mapping per well
+    # Count and calculate percent of cells with >1 gene symbol mapping per well
     multiple_gene_mapping = (
-        cells[(~cells["gene_symbol_0"].isna()) | (~cells["gene_symbol_1"].isna())]
+        cells[(~cells["gene_symbol_0"].isna()) & (~cells["gene_symbol_1"].isna()) & (
+               cells["gene_symbol_0"]!=cells["gene_symbol_1"])]
         .groupby("well")
         .size()
-        .reset_index(name="1_or_more_genes__count")
+        .reset_index(name="2_genes__count")
     )
-    multiple_gene_mapping["1_or_more_genes__percent"] = (
-        multiple_gene_mapping["1_or_more_genes__count"]
+    multiple_gene_mapping["2_genes__percent"] = (
+        multiple_gene_mapping["2_genes__count"]
         / cell_counts["total_cells__count"]
         * 100
     )
