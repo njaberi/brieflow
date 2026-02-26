@@ -4,9 +4,11 @@ from lib.shared.target_utils import map_outputs, outputs_to_targets
 
 PHENOTYPE_FP = ROOT_FP / "phenotype"
 
-# determine feature eval outputs based on channel names
-channel_names = config["phenotype"]["channel_names"]
-eval_features = [f"cell_{channel}_min" for channel in channel_names]
+# determine feature eval outputs per well based on well-specific channel names
+eval_features_by_well = {
+    well_key: [f"cell_{ch}_min" for ch in names]
+    for well_key, names in config["phenotype"]["channel_names_by_well"].items()
+}
 
 PHENOTYPE_OUTPUTS = {
     "apply_ic_field_phenotype": [
@@ -104,22 +106,19 @@ PHENOTYPE_OUTPUTS = {
         / "segmentation"
         / get_filename({"plate": "{plate}"}, "cell_density_heatmap", "png"),
     ],
-    # create heatmap tsv and png for each evaluated feature
-    "eval_features": [
-        PHENOTYPE_FP
-        / "eval"
-        / "features"
-        / get_filename({"plate": "{plate}"}, f"{feature}_heatmap", "tsv")
-        for feature in eval_features
-    ]
-    + [
-        PHENOTYPE_FP
-        / "eval"
-        / "features"
-        / get_filename({"plate": "{plate}"}, f"{feature}_heatmap", "png")
-        for feature in eval_features
-    ],
 }
+
+# Build concrete per-well eval_features targets directly (no wildcard expansion needed)
+# well_key format is "{plate}_{well}" matching phenotype_wildcard_combos
+EVAL_FEATURES_TARGETS = [
+    str(PHENOTYPE_FP / "eval" / "features" / get_filename(
+        {"plate": plate, "well": well}, f"{feature}_heatmap", ext
+    ))
+    for plate_well, features in eval_features_by_well.items()
+    for plate, well in [plate_well.split("_", 1)]
+    for feature in features
+    for ext in ["tsv", "png"]
+]
 
 PHENOTYPE_OUTPUT_MAPPINGS = {
     "apply_ic_field_phenotype": temp,
@@ -131,7 +130,6 @@ PHENOTYPE_OUTPUT_MAPPINGS = {
     "extract_phenotype_cp": temp,
     "merge_phenotype_cp": None,
     "eval_segmentation_phenotype": None,
-    "eval_features": None,
 }
 
 # TODO: test and implement segmentation paramsearch for updated brieflow setup
@@ -200,3 +198,5 @@ PHENOTYPE_OUTPUTS_MAPPED = map_outputs(PHENOTYPE_OUTPUTS, PHENOTYPE_OUTPUT_MAPPI
 PHENOTYPE_TARGETS_ALL = outputs_to_targets(
     PHENOTYPE_OUTPUTS, phenotype_wildcard_combos, PHENOTYPE_OUTPUT_MAPPINGS
 )
+
+PHENOTYPE_TARGETS_ALL += EVAL_FEATURES_TARGETS

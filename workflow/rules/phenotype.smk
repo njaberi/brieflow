@@ -7,7 +7,7 @@ rule apply_ic_field_phenotype:
     input:
         ancient(PREPROCESS_OUTPUTS["convert_phenotype"]),
         ancient(PREPROCESS_OUTPUTS["calculate_ic_phenotype"]),
-        config["phenotype"]["background_imgs_phenotyping"] + "/P-{plate}_W-{well}__ic_field.tiff"
+        config["phenotype"]["background_imgs_phenotyping"] + "P-{plate}_W-{well}__ic_field.tiff"
     output:
         PHENOTYPE_OUTPUTS_MAPPED["apply_ic_field_phenotype"],
     script:
@@ -141,15 +141,17 @@ rule eval_segmentation_phenotype:
 
 rule eval_features:
     input:
-        # use minimum phenotype CellProfiler features for evaluation
-        cells_paths=lambda wildcards: output_to_input(
-            PHENOTYPE_OUTPUTS["merge_phenotype_cp"][1],
-            wildcards=wildcards,
-            expansion_values=["well"],
-            metadata_combos=phenotype_wildcard_combos,
-        ),
+        PHENOTYPE_OUTPUTS["merge_phenotype_cp"][1],
     output:
-        PHENOTYPE_OUTPUTS_MAPPED["eval_features"],
+        lambda wildcards: [
+            str(PHENOTYPE_FP / "eval" / "features" / get_filename(
+                {"plate": wildcards.plate, "well": wildcards.well},
+                f"{feature}_heatmap",
+                ext,
+            ))
+            for feature in eval_features_by_well[f"{wildcards.plate}_{wildcards.well}"]
+            for ext in ["tsv", "png"]
+        ],
     script:
         "../scripts/phenotype/eval_features.py"
 
