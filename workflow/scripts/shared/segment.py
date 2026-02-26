@@ -40,6 +40,8 @@ if method == "cellpose":
             reconcile=params.get("reconcile"),
             return_counts=params.get("return_counts", True),
             gpu=params.get("gpu", False),
+            dilate_cells=params.get("dilate_cells_phenotyping"),
+            dilate_iterations=params["dilate_cells_iterations"],
             cells=segment_cells,
         )
     else:

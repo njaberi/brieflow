@@ -74,6 +74,8 @@ def segment_cellpose(
     reconcile="consensus",
     logscale=True,
     return_counts=False,
+    dilate_cells=False,
+    dilate_iterations=0,
     gpu=False,
 ):
     """Segment cells using Cellpose algorithm.
@@ -158,6 +160,8 @@ def segment_cellpose(
                 gpu=gpu,
                 nuclei_kwargs=nuclei_kwargs,
                 cell_kwargs=cell_kwargs,
+                dilate_cells=dilate_cells,
+                dilate_iterations=dilate_iterations,
             )
             counts.update(seg_counts)
 
@@ -171,6 +175,8 @@ def segment_cellpose(
                 gpu=gpu,
                 nuclei_kwargs=nuclei_kwargs,
                 cell_kwargs=cell_kwargs,
+                dilate_cells=dilate_cells,
+                dilate_iterations=dilate_iterations,
             )
 
         counts["final_nuclei"] = len(np.unique(nuclei)) - 1
@@ -347,6 +353,8 @@ def segment_cellpose_rgb(
     gpu=False,
     nuclei_kwargs=None,
     cell_kwargs=None,
+    dilate_cells=False,
+    dilate_iterations=0,
     **kwargs,
 ):
     """Segment nuclei and cells using the Cellpose algorithm from an RGB image.
@@ -364,6 +372,8 @@ def segment_cellpose_rgb(
         gpu (bool, optional): Whether to use GPU for segmentation. Default is False.
         nuclei_kwargs (dict, optional): Specific parameters for nuclei segmentation. Default is None.
         cell_kwargs (dict, optional): Specific parameters for cell segmentation. Default is None.
+        dilate_cells: Whether to dilate nuclear masks to generate psueodo-cell masks
+        dilate_iterations: How many pixels to dilate
         kwargs: Additional keyword arguments applied to both nuclei and cell segmentation if specific kwargs not provided.
 
     Returns:
@@ -415,16 +425,21 @@ def segment_cellpose_rgb(
     # Segment cells using cell-specific parameters
     # For CPSAM (Cellpose 4.x), use all 3 channels: [red/helper, green/cyto, blue/DAPI]
     # For standard models (Cellpose 3.x), use [green/cyto, blue/DAPI]
-    if CELLPOSE_4X and cellpose_model == "cpsam":
-        # CPSAM can use all 3 channels
-        cells, _, _ = model_cyto.eval(
-            rgb, diameter=cell_diameter, channels=[1, 2, 3], **cell_kwargs
-        )
+    if dilate_cells==False:
+        if CELLPOSE_4X and cellpose_model == "cpsam":
+            # CPSAM can use all 3 channels
+            cells, _, _ = model_cyto.eval(
+                rgb, diameter=cell_diameter, channels=[1, 2, 3], **cell_kwargs
+            )
+        else:
+            # Standard cyto models use cytoplasm (green=index 2) and nuclei (blue=index 3) channels
+            cells, _, _ = model_cyto.eval(
+                rgb, diameter=cell_diameter, channels=[2, 3], **cell_kwargs
+            )
     else:
-        # Standard cyto models use cytoplasm (green=index 2) and nuclei (blue=index 3) channels
-        cells, _, _ = model_cyto.eval(
-            rgb, diameter=cell_diameter, channels=[2, 3], **cell_kwargs
-        )
+        #Dilate nuclei to get pseudo-cell masks (useful if we don't have cell marker)
+        from lib.shared.segmentation_utils import dilate_labels
+        cells = dilate_labels(nuclei, iterations=dilate_iterations)
 
     counts["initial_nuclei"] = (
         len(np.unique(nuclei)) - 1
