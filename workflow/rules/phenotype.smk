@@ -33,7 +33,7 @@ rule segment_phenotype:
     output:
         PHENOTYPE_OUTPUTS_MAPPED["segment_phenotype"],
     params:
-        config=lambda wildcards: get_segmentation_params("phenotype", config),
+        config=lambda wildcards: get_segmentation_params("phenotype", config, wildcards),
     script:
         "../scripts/shared/segment.py"
 

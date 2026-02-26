@@ -121,7 +121,7 @@ def get_spot_detection_params(config):
     return params
 
 
-def get_segmentation_params(module, config):
+def get_segmentation_params(module, config, wildcards = None):
     """Get segmentation parameters for a specific module.
 
     Args:
@@ -139,8 +139,6 @@ def get_segmentation_params(module, config):
     # Common parameters for all methods
     params = {
         "segmentation_method": segmentation_method,
-        "dapi_index": module_config.get("dapi_index"),
-        "cyto_index": module_config.get("cyto_index"),
         "reconcile": module_config.get("reconcile", False),
         "return_counts": module_config.get("return_counts", True),
         "gpu": module_config.get("gpu", False),
@@ -152,6 +150,21 @@ def get_segmentation_params(module, config):
         #new to extract seg cycle for SBS
         "cyto_cycle_index": module_config.get("cyto_cycle_index", False), 
     }
+
+    #for phenotyping, need well-specific targets 
+    if module == "phenotype":
+        assert wildcards is not None
+        well_key = f"{wildcards.plate}_{wildcards.well}"     
+        params.update({
+                "dapi_index": module_config["targets_by_well"][well_key],
+                "cyto_index": module_config["targets_by_well"][well_key],
+        })
+    
+    else:
+        params.update({
+                "dapi_index": module_config.get("dapi_index"),
+                "cyto_index": module_config.get("cyto_index"),
+        })
 
     # Method-specific parameters
     if segmentation_method == "cellpose":
@@ -234,7 +247,7 @@ def get_phenotype_well_params(wildcards, config, include_alignment=False):
         params.update({
             "align": True,
             "multi_step": False,
-            "target": phenotype_config["target"],
+            "target": phenotype_config["targets_by_well"][well_key],
             "source": phenotype_config["sources_by_well"][well_key],
             "riders": phenotype_config["riders_by_well"][well_key],
             "remove_channel": phenotype_config["remove_channel"],
