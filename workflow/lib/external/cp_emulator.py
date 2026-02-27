@@ -239,6 +239,9 @@ intensity_features_multichannel = {
     "upper_quartile": lambda r: np.percentile(
         r.intensity_image[r.image, ...], 75, axis=0
     ),
+    "ninetieth_percentile": lambda r: np.percentile(
+        r.intensity_image[r.image, ...], 90, axis=0
+    ),
     "center_mass": lambda r: catch_runtime(lambda r: r.weighted_local_centroid)(
         r
     ).flatten(),  # this property is not cached
@@ -287,6 +290,7 @@ intensity_columns_multichannel = {
     "median": ["median"],
     "mad": ["mad"],
     "upper_quartile": ["upper_quartile"],
+    "ninetieth_percentile": ["ninetieth_percentile"],
     "edge_intensity_feature": [
         "int_edge",
         "mean_edge",
@@ -462,26 +466,43 @@ zernike_nums = [
 ]
 
 shape_columns = {
-    "zernike_" + str(num): zernike_num for num, zernike_num in enumerate(zernike_nums)
+    "area": "area",
+    "perimeter": "perimeter",
+    "convex_area": "convex_area",
+    "form_factor": "form_factor",
+    "solidity": "solidity",
+    "extent": "extent",
+    "euler_number": "euler_number",
+    "centroid_0": "centroid_r",
+    "centroid_1": "centroid_c",
+    "eccentricity": "eccentricity",
+    "major_axis": "major_axis",
+    "minor_axis": "minor_axis",
+    "orientation": "orientation",
+    "compactness": "compactness",
+    "radius_0": "max_radius",
+    "radius_1": "median_radius",
+    "radius_2": "mean_radius",
+    "feret_diameter_0": "min_feret_diameter",
+    "feret_diameter_1": "max_feret_diameter",
+    "feret_diameter_2": "min_feret_r0",
+    "feret_diameter_3": "min_feret_c0",
+    "feret_diameter_4": "min_feret_r1",
+    "feret_diameter_5": "min_feret_c1",
+    "feret_diameter_6": "max_feret_r0",
+    "feret_diameter_7": "max_feret_c0",
+    "feret_diameter_8": "max_feret_r1",
+    "feret_diameter_9": "max_feret_c1",
+    "hu_moments_0": "hu_moments_0",
+    "hu_moments_1": "hu_moments_1",
+    "hu_moments_2": "hu_moments_2",
+    "hu_moments_3": "hu_moments_3",
+    "hu_moments_4": "hu_moments_4",
+    "hu_moments_5": "hu_moments_5",
+    "hu_moments_6": "hu_moments_6",
 }
 shape_columns.update(
-    {
-        "centroid_0": "centroid_r",
-        "centroid_1": "centroid_c",
-        "radius_0": "max_radius",
-        "radius_1": "median_radius",
-        "radius_2": "mean_radius",
-        "feret_diameter_0": "min_feret_diameter",
-        "feret_diameter_1": "max_feret_diameter",
-        "feret_diameter_2": "min_feret_r0",  # The remainder of the feret-related features are really for plotting purposes,
-        "feret_diameter_3": "min_feret_c0",
-        "feret_diameter_4": "min_feret_r1",
-        "feret_diameter_5": "min_feret_c1",
-        "feret_diameter_6": "max_feret_r0",
-        "feret_diameter_7": "max_feret_c0",
-        "feret_diameter_8": "max_feret_r1",
-        "feret_diameter_9": "max_feret_c1",
-    }
+    {"zernike_" + str(num): zernike_num for num, zernike_num in enumerate(zernike_nums)}
 )
 
 # MeasureTexture

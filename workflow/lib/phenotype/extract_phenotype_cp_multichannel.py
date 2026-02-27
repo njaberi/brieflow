@@ -17,7 +17,10 @@ from lib.external.cp_emulator import (
     shape_features,
     grayscale_columns_multichannel,
     correlation_columns_multichannel,
+    intensity_columns_multichannel,
     shape_columns,
+    intensity_features_multichannel,
+    intensity_columns_multichannel,
     neighbor_measurements,
 )
 from lib.shared.feature_extraction import extract_features, extract_features_bare
@@ -26,6 +29,8 @@ from lib.phenotype.constants import DEFAULT_METADATA_COLS
 from lib.external.NNJP_partition_features import (
     partition_features_multichannel,
     partition_columns_multichannel,
+    partition_cp_features_multichannel,
+    partition_cp_columns_multichannel,
 )
 
 
@@ -106,22 +111,70 @@ def extract_phenotype_cp_multichannel(
         # Add shape columns
         columns.update(shape_columns)
         return columns
-    
+
     def make_partition_column_map(channels):
         columns = {}
         for feat, out in partition_columns_multichannel.items():
             columns.update(
                 {
-                    f"{feat}_{n}": f"{channel_names[ch]}_{renamed}"
+                    f"{feat}_{n}": f"{renamed}_{channel_names[ch]}"
                     for n, (renamed, ch) in enumerate(product(out, channels))
                 }
             )
         return columns
 
+    def make_partition_cp_column_map(channels):
+        """Create column mapping for partition CP features.
+
+        Maps feature_table_multichannel's indexed output columns (partition_cp_0,
+        partition_cp_1, ...) to descriptive phase-specific column names. The index
+        increments continuously across all feature groups and phases, matching the
+        order that partition_cp_features_wrapper concatenates values into its flat
+        output array:
+
+            For each phase (dense, then dilute):
+                1. Intensity features (insertion order of intensity_features_multichannel)
+                - Each feature expands across all channels via product(out, channels)
+                2. Correlation features (insertion order of correlation_features_multichannel)
+                - combinations for correlation/colocalization, permutations for lstsq_slope
+                3. Shape features (insertion order of shape_columns)
+                4. Fragmentation metrics (num_regions, total_area, largest_fraction, mean_region_size)
+
+        Args:
+            channels: List of channel indices (e.g., [0, 1, 2, 3])
+
+        Returns:
+            Dict mapping 'partition_cp_{n}' keys to descriptive column name strings
+        """
+        columns = {}
+        n = 0
+
+        for phase in ['dense', 'dilute']:
+            for feat, out in intensity_columns_multichannel.items():
+                for renamed, ch in product(out, channels):
+                    columns[f"partition_cp_{n}"] = f"{phase}_{channel_names[ch]}_{renamed}"
+                    n += 1
+
+            for feat, out in correlation_columns_multichannel.items():
+                iterator = permutations if feat == "lstsq_slope" else combinations
+                for renamed, (first, second) in product(out, iterator(channels, 2)):
+                    columns[f"partition_cp_{n}"] = f"{phase}_{renamed.format(first=channel_names[first], second=channel_names[second])}"
+                    n += 1
+
+            for feat, renamed in shape_columns.items():
+                columns[f"partition_cp_{n}"] = f"{phase}_{renamed}"
+                n += 1
+
+            for col_name in [f"{phase}_num_regions", f"{phase}_total_area", f"{phase}_largest_fraction", f"{phase}_mean_region_size"]:
+                columns[f"partition_cp_{n}"] = col_name
+                n += 1
+
+        return columns
+    
     # Create column maps for nucleus and cell
     nucleus_columns = make_column_map(nucleus_channels)
-    cell_columns = make_column_map(cell_channels)
-    if partition_channels is not None: partition_columns = make_partition_column_map(partition_channels)
+        # no cell features for us
+        # cell_columns = make_column_map(cell_channels)
 
     # Extract nucleus features
     dfs.append(
@@ -139,6 +192,7 @@ def extract_phenotype_cp_multichannel(
 
     # Extract partitioning features from nuclei
     if partition_channels is not None:
+        partition_columns = make_partition_column_map(partition_channels)
         dfs.append(
             extract_features(
                 data_phenotype[..., partition_channels, :, :],
@@ -149,32 +203,64 @@ def extract_phenotype_cp_multichannel(
             )
             .rename(columns=partition_columns)
             .set_index("label")
-            .add_prefix("nucleus_")
+            .drop(columns=["area", "i", "j", "bounds_0", "bounds_1", "bounds_2", "bounds_3"])
+            .add_prefix("nucleoli_")
         )
 
-    # Extract cell features
-    dfs.append(
-        extract_features(
-            data_phenotype[..., cell_channels, :, :],
-            cells,
-            dict(),
-            features,
-            multichannel=True,
+    # Extract partition CP features
+    if partition_channels is not None:
+        partition_cp_columns = make_partition_cp_column_map(partition_channels)
+
+        dfs.append(
+            extract_features(
+                data_phenotype[..., partition_channels, :, :],
+                nuclei,
+                dict(),
+                partition_cp_features_multichannel,
+                multichannel=True,
+            )
+            .rename(columns=partition_cp_columns)
+            .set_index("label")
+            .drop(columns=["area", "i", "j", "bounds_0", "bounds_1", "bounds_2", "bounds_3"])
+            .add_prefix("nucleoli_")  
         )
-        .rename(columns=cell_columns)
-        .set_index("label")
-        .add_prefix("cell_")
-    )
+
+    # # Extract cell features
+    # dfs.append(
+    #     extract_features(
+    #         data_phenotype[..., cell_channels, :, :],
+    #         cells,
+    #         dict(),
+    #         features,
+    #         multichannel=True,
+    #     )
+    #     .rename(columns=cell_columns)
+    #     .set_index("label")
+    #     .add_prefix("cell_")
+    # )
+
+    #For cytoplasm, since we don't have real cell masks (just dilated), only take crude features
+    def make_column_map_cytoplasm(channels):
+        columns = {}
+        # Create columns for grayscale features
+        for feat, out in intensity_columns_multichannel.items():
+            columns.update(
+                {
+                    f"{feat}_{n}": f"{channel_names[ch]}_{renamed}"
+                    for n, (renamed, ch) in enumerate(product(out, channels))
+                }
+            )
+        return columns
 
     # Extract cytoplasmic features if cytoplasms are provided
     if cytoplasms is not None:
-        cytoplasmic_columns = make_column_map(cytoplasm_channels)
+        cytoplasmic_columns = make_column_map_cytoplasm(cytoplasm_channels)
         dfs.append(
             extract_features(
                 data_phenotype[..., cytoplasm_channels, :, :],
                 cytoplasms,
                 dict(),
-                features,
+                intensity_features_multichannel,
                 multichannel=True,
             )
             .rename(columns=cytoplasmic_columns)
@@ -255,6 +341,7 @@ def order_dataframe_columns(df, metadata_cols=None, label_col="label"):
 
     # Group features by type
     nucleus_features = [col for col in remaining_cols if col.startswith("nucleus_")]
+    nucleoli_features = [col for col in remaining_cols if col.startswith("nucleoli_")]
     cell_features = [col for col in remaining_cols if col.startswith("cell_")]
     cytoplasm_features = [col for col in remaining_cols if col.startswith("cytoplasm_")]
 
@@ -263,13 +350,14 @@ def order_dataframe_columns(df, metadata_cols=None, label_col="label"):
         col
         for col in remaining_cols
         if not any(
-            col.startswith(prefix) for prefix in ["nucleus_", "cell_", "cytoplasm_"]
+            col.startswith(prefix) for prefix in ["nucleus_", "nucleoli_", "cell_", "cytoplasm_"]
         )
     ]
 
     # Combine in desired order
     ordered_cols.extend(other_features)  # Any additional metadata/wildcards
     ordered_cols.extend(nucleus_features)
+    ordered_cols.extend(nucleoli_features)
     ordered_cols.extend(cell_features)
     ordered_cols.extend(cytoplasm_features)
 
