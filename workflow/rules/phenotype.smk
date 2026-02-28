@@ -143,15 +143,11 @@ rule eval_features:
     input:
         PHENOTYPE_OUTPUTS["merge_phenotype_cp"][1],
     output:
-        lambda wildcards: [
-            str(PHENOTYPE_FP / "eval" / "features" / get_filename(
-                {"plate": wildcards.plate, "well": wildcards.well},
-                f"{feature}_heatmap",
-                ext,
-            ))
-            for feature in eval_features_by_well[f"{wildcards.plate}_{wildcards.well}"]
-            for ext in ["tsv", "png"]
-        ],
+        str(PHENOTYPE_FP / "eval" / "features" / get_filename(
+            {"plate": "{plate}", "well": "{well}"},
+            "eval_features_done",
+            "txt",
+        )),
     script:
         "../scripts/phenotype/eval_features.py"
 

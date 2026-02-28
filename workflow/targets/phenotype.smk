@@ -108,16 +108,14 @@ PHENOTYPE_OUTPUTS = {
     ],
 }
 
-# Build concrete per-well eval_features targets directly (no wildcard expansion needed)
-# well_key format is "{plate}_{well}" matching phenotype_wildcard_combos
+# Build one sentinel target per well — eval_features writes all feature files itself,
+# Snakemake just tracks the sentinel to confirm the rule completed.
 EVAL_FEATURES_TARGETS = [
     str(PHENOTYPE_FP / "eval" / "features" / get_filename(
-        {"plate": plate, "well": well}, f"{feature}_heatmap", ext
+        {"plate": plate, "well": well}, "eval_features_done", "txt"
     ))
-    for plate_well, features in eval_features_by_well.items()
+    for plate_well, _ in eval_features_by_well.items()
     for plate, well in [plate_well.split("_", 1)]
-    for feature in features
-    for ext in ["tsv", "png"]
 ]
 
 PHENOTYPE_OUTPUT_MAPPINGS = {
